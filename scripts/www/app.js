@@ -2,8 +2,17 @@
 
 const STORAGE_KEY = "SO_CHI_TIEU_MULTI_WALLET_V2";
 const THEME_KEY = "SO_CHI_TIEU_THEME";
+const PRESET_KEY = "SO_CHI_TIEU_PRESET";
+const HIDE_BAL_KEY = "SO_CHI_TIEU_HIDE_BAL";
 const IDB_NAME = "SoChiTieuNativeDB";
 const IDB_STORE = "app_state";
+
+let hideBalance = localStorage.getItem(HIDE_BAL_KEY) === "1";
+
+function maskOrFormat(amount, prefix = "") {
+  if (hideBalance) return "*** *** ₫";
+  return prefix + formatCurrency(amount);
+}
 
 function getTodayStr(offsetDays = 0) {
   const d = new Date();
@@ -14,20 +23,57 @@ function getTodayStr(offsetDays = 0) {
   return `${y}-${m}-${day}`;
 }
 
+const SVG_ICONS = {
+  cash: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>`,
+  bank: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>`,
+  phone: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`,
+  card: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>`,
+  wallet: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M17 13h.01"/></svg>`,
+  coin: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-5 1.5-5 3a2.5 2.5 0 0 0 5 0"/></svg>`,
+  bill: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>`,
+  user: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`,
+  alert: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>`,
+  target: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`,
+  plane: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`,
+  printer: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+  laptop: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>`,
+  gift: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>`,
+  tool: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+  transfer: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+  eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
+};
+
+function renderIconHtml(iconVal, extraClass = "") {
+  if (iconVal && String(iconVal).startsWith("svg:")) {
+    const key = String(iconVal).slice(4);
+    const svg = SVG_ICONS[key] || SVG_ICONS.wallet;
+    return `<span class="svg-icon-wrap ${extraClass}">${svg}</span>`;
+  }
+  return `<span>${escapeHtml(iconVal || "💵")}</span>`;
+}
+
+function hydrateSvgPickers() {
+  document.querySelectorAll('.icon-opt[data-icon^="svg:"]').forEach(btn => {
+    const key = btn.dataset.icon.slice(4);
+    btn.innerHTML = SVG_ICONS[key] || SVG_ICONS.wallet;
+  });
+}
+
 const DEFAULT_DATA = {
   wallets: [
-    { id: "w_cash", name: "Tiền mặt", icon: "💵", color: "#10b981", initialBalance: 500000 },
-    { id: "w_momo", name: "MoMo", icon: "📱", color: "#ec4899", initialBalance: 300000 },
-    { id: "w_vcb", name: "Vietcombank", icon: "🏦", color: "#3b82f6", initialBalance: 2200000 },
-    { id: "w_mb", name: "MB Bank", icon: "💳", color: "#8b5cf6", initialBalance: 800000 }
+    { id: "w_cash", name: "Tiền mặt", icon: "svg:cash", color: "#10b981", initialBalance: 500000 },
+    { id: "w_momo", name: "MoMo", icon: "svg:phone", color: "#ec4899", initialBalance: 300000 },
+    { id: "w_vcb", name: "Vietcombank", icon: "svg:bank", color: "#3b82f6", initialBalance: 2200000 },
+    { id: "w_mb", name: "MB Bank", icon: "svg:card", color: "#8b5cf6", initialBalance: 800000 }
   ],
   debts: [
-    { id: "d_momo", name: "Ví Trả Sau MoMo", amount: 1500000, originalAmount: 2000000, note: "Hạn ngày 10 hàng tháng", icon: "📱" },
-    { id: "d_anh", name: "Nợ Anh", amount: 1000000, originalAmount: 1000000, note: "Mượn tiền sửa xe", icon: "👨" }
+    { id: "d_momo", name: "Ví Trả Sau MoMo", amount: 1500000, originalAmount: 2000000, note: "Hạn ngày 10 hàng tháng", icon: "svg:phone" },
+    { id: "d_anh", name: "Nợ Anh", amount: 1000000, originalAmount: 1000000, note: "Mượn tiền sửa xe", icon: "svg:user" }
   ],
   goals: [
-    { id: "g_travel", name: "Du lịch cuối kỳ", targetAmount: 1000000, currentAmount: 250000, savedFromWallets: 250000, icon: "✈️", color: "#3b82f6", deadline: "", note: "Mỗi tuần để dành 100k" },
-    { id: "g_printer", name: "Mua máy in", targetAmount: 3000000, currentAmount: 500000, savedFromWallets: 500000, icon: "🖨️", color: "#8b5cf6", deadline: "", note: "Phục vụ học tập & đồ án" }
+    { id: "g_travel", name: "Du lịch cuối kỳ", targetAmount: 1000000, currentAmount: 250000, savedFromWallets: 250000, icon: "svg:plane", color: "#3b82f6", deadline: "", note: "Mỗi tuần để dành 100k" },
+    { id: "g_printer", name: "Mua máy in", targetAmount: 3000000, currentAmount: 500000, savedFromWallets: 500000, icon: "svg:printer", color: "#8b5cf6", deadline: "", note: "Phục vụ học tập & đồ án" }
   ],
   priorityOrder: ["debt:d_momo", "debt:d_anh", "goal:g_travel", "goal:g_printer"],
   monthlyBudget: 3000000,
@@ -511,7 +557,7 @@ function renderAll() {
 function updateHeaderMonth() {
   const now = new Date();
   const el = document.getElementById("currentMonthLabel");
-  if (el) el.textContent = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`;
+  if (el) el.textContent = `T${now.getMonth() + 1}/${now.getFullYear()}`;
 }
 
 function renderDashboard() {
@@ -525,8 +571,8 @@ function renderDashboard() {
   const warningBanner = document.getElementById("negativeWarningBanner");
 
   if (netWorthEl) {
-    netWorthEl.textContent = formatCurrency(netWorth);
-    if (netWorth < 0) {
+    netWorthEl.textContent = maskOrFormat(netWorth);
+    if (netWorth < 0 && !hideBalance) {
       netWorthEl.className = "balance-amount negative";
       cardContainer.classList.add("negative-net-worth");
       warningBanner.classList.remove("hidden");
@@ -537,14 +583,17 @@ function renderDashboard() {
     }
   }
 
-  document.getElementById("totalWalletAssets").textContent = formatCurrency(totalAssets);
-  document.getElementById("totalGoalSaved").textContent = formatCurrency(totalGoalSaved);
-  document.getElementById("totalDebts").textContent = formatCurrency(totalDebts);
+  document.getElementById("totalWalletAssets").textContent = maskOrFormat(totalAssets);
+  document.getElementById("totalGoalSaved").textContent = maskOrFormat(totalGoalSaved);
+  document.getElementById("totalDebts").textContent = maskOrFormat(totalDebts);
 
   const now = new Date();
   const { income, expense } = getMonthlyTotals(now.getFullYear(), now.getMonth() + 1);
-  document.getElementById("monthIncome").textContent = "+" + formatCurrency(income);
-  document.getElementById("monthExpense").textContent = "-" + formatCurrency(expense);
+  document.getElementById("monthIncome").textContent = maskOrFormat(income, "+");
+  document.getElementById("monthExpense").textContent = maskOrFormat(expense, "-");
+
+  const eyeBtn = document.getElementById("toggleBalanceVisBtn");
+  if (eyeBtn) eyeBtn.innerHTML = hideBalance ? SVG_ICONS.eyeOff : SVG_ICONS.eye;
 
   // Budget strip
   const budgetText = document.getElementById("budgetRatioText");
@@ -573,11 +622,11 @@ function renderWalletsGrid() {
     row.className = "grouped-row";
     row.innerHTML = `
       <div class="grouped-row-left">
-        <span class="grouped-row-icon">${w.icon || "💵"}</span>
+        ${renderIconHtml(w.icon || "svg:cash")}
         <span class="grouped-row-title" title="${escapeHtml(w.name)}">${escapeHtml(w.name)}</span>
       </div>
       <div class="grouped-row-right">
-        <span class="grouped-row-val ${bal < 0 ? "text-danger" : ""}">${formatCurrency(bal)}</span>
+        <span class="grouped-row-val ${bal < 0 && !hideBalance ? "text-danger" : ""}">${maskOrFormat(bal)}</span>
         <span class="row-chevron">›</span>
       </div>
     `;
@@ -602,7 +651,7 @@ function createPriorityCardElement(item, rank, options = {}) {
       <div class="priority-card-top">
         <div class="priority-left">
           <span class="priority-rank">#${rank}</span>
-          <span class="priority-icon">${d.icon || "📱"}</span>
+          ${renderIconHtml(d.icon || "svg:bill", "is-debt")}
           <div class="priority-title-wrap">
             <div class="priority-name">${escapeHtml(d.name)}</div>
             <div class="priority-sub">
@@ -654,7 +703,7 @@ function createPriorityCardElement(item, rank, options = {}) {
       <div class="priority-card-top">
         <div class="priority-left">
           <span class="priority-rank">#${rank}</span>
-          <span class="priority-icon">${g.icon || "🎯"}</span>
+          ${renderIconHtml(g.icon || "svg:target")}
           <div class="priority-title-wrap">
             <div class="priority-name">${escapeHtml(g.name)}</div>
             <div class="priority-sub">
@@ -785,9 +834,12 @@ function renderPlanTab() {
       if (item.kind === "DEBT") {
         const d = item.data;
         row.innerHTML = `
-          <div>
-            <strong>${d.icon || "📱"} ${escapeHtml(d.name)}</strong>
-            <div style="font-size:11px; color:var(--accent-green);">Đã trả xong 100% (${formatCurrency(d.originalAmount)})</div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            ${renderIconHtml(d.icon || "svg:bill", "is-debt")}
+            <div>
+              <strong>${escapeHtml(d.name)}</strong>
+              <div style="font-size:11px; color:var(--accent-green);">Đã trả xong 100% (${formatCurrency(d.originalAmount)})</div>
+            </div>
           </div>
           <button type="button" class="btn-icon-danger" title="Xóa khỏi lịch sử">🗑️</button>
         `;
@@ -795,9 +847,12 @@ function renderPlanTab() {
       } else {
         const g = item.data;
         row.innerHTML = `
-          <div>
-            <strong>${g.icon || "🎯"} ${escapeHtml(g.name)}</strong>
-            <div style="font-size:11px; color:var(--accent-green);">Đạt 100% (${formatCurrency(g.currentAmount)} / ${formatCurrency(g.targetAmount)})</div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            ${renderIconHtml(g.icon || "svg:target")}
+            <div>
+              <strong>${escapeHtml(g.name)}</strong>
+              <div style="font-size:11px; color:var(--accent-green);">Đạt 100% (${formatCurrency(g.currentAmount)} / ${formatCurrency(g.targetAmount)})</div>
+            </div>
           </div>
           <div style="display:flex; gap:6px;">
             <button type="button" class="btn-subtle btn-goal-act">Rút / Dùng</button>
@@ -916,15 +971,15 @@ function createTxCardElement(tx) {
     amtClass = "expense";
     amtPrefix = "-";
     const w = state.wallets.find(item => item.id === tx.walletId);
-    metaWallet = w ? `${w.icon} ${w.name}` : "Ví";
+    metaWallet = w ? w.name : "Ví";
   } else if (tx.type === "INCOME") {
     icon = tx.categoryIcon || "🟢";
     amtClass = "income";
     amtPrefix = "+";
     const w = state.wallets.find(item => item.id === tx.walletId);
-    metaWallet = w ? `${w.icon} ${w.name}` : "Ví";
+    metaWallet = w ? w.name : "Ví";
   } else if (tx.type === "TRANSFER") {
-    icon = "🔄";
+    icon = SVG_ICONS.transfer;
     amtClass = "transfer";
     amtPrefix = "";
     const wFrom = state.wallets.find(item => item.id === tx.fromWalletId);
@@ -932,15 +987,15 @@ function createTxCardElement(tx) {
     title = `Chuyển: ${wFrom ? wFrom.name : "Ví"} ➔ ${wTo ? wTo.name : "Ví"}`;
     metaWallet = "Chuyển ví";
   } else if (tx.type === "PAY_DEBT") {
-    icon = "💳";
+    icon = SVG_ICONS.card;
     amtClass = "pay_debt";
     amtPrefix = "-";
     const d = state.debts.find(item => item.id === tx.debtId);
     const w = state.wallets.find(item => item.id === tx.walletId);
     title = `Trả nợ: ${d ? d.name : "Khoản nợ"}`;
-    metaWallet = w ? `${w.icon} ${w.name}` : "Đã trả";
+    metaWallet = w ? w.name : "Đã trả";
   } else if (tx.type === "BORROW") {
-    icon = "⚠️";
+    icon = SVG_ICONS.alert;
     amtClass = "borrow";
     amtPrefix = "+";
     const d = state.debts.find(item => item.id === tx.debtId);
@@ -948,7 +1003,7 @@ function createTxCardElement(tx) {
     title = `Vay thêm: ${d ? d.name : "Khoản nợ"}`;
     metaWallet = w ? `Vào ${w.name}` : "Nợ tăng";
   } else if (tx.type === "GOAL_CONTRIBUTE") {
-    icon = "🎯";
+    icon = SVG_ICONS.target;
     amtClass = "goal_contribute";
     amtPrefix = tx.deductWallet !== false ? "-" : "+";
     const g = state.goals.find(item => item.id === tx.goalId);
@@ -956,7 +1011,7 @@ function createTxCardElement(tx) {
     title = `Nạp mục tiêu: ${g ? g.name : "Mục tiêu"}`;
     metaWallet = tx.deductWallet !== false && w ? `Từ ${w.name}` : "Độc lập";
   } else if (tx.type === "GOAL_WITHDRAW") {
-    icon = "💸";
+    icon = SVG_ICONS.cash;
     amtClass = "goal_withdraw";
     amtPrefix = "+";
     const g = state.goals.find(item => item.id === tx.goalId);
@@ -1109,7 +1164,7 @@ function renderWalletExpenseBreakdown(walletExpenses, totalExp) {
 
   entries.forEach(([wId, amt]) => {
     const w = state.wallets.find(item => item.id === wId);
-    const wName = w ? `${w.icon} ${w.name}` : "Ví khác";
+    const wName = w ? w.name : "Ví khác";
     const pct = ((amt / totalExp) * 100).toFixed(1);
     const item = document.createElement("div");
     item.className = "legend-item";
@@ -1175,9 +1230,12 @@ function renderSettingsWallets() {
     const item = document.createElement("div");
     item.className = "settings-item";
     item.innerHTML = `
-      <div>
-        <strong>${w.icon} ${escapeHtml(w.name)}</strong>
-        <div style="font-size:12px; color:var(--text-secondary);">Số dư: ${formatCurrency(bal)}</div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        ${renderIconHtml(w.icon || "svg:cash")}
+        <div>
+          <strong>${escapeHtml(w.name)}</strong>
+          <div style="font-size:12px; color:var(--text-secondary);">Số dư: ${formatCurrency(bal)}</div>
+        </div>
       </div>
       <div class="settings-item-actions">
         <button type="button" class="btn-subtle btn-edit-wallet">Sửa</button>
@@ -1204,9 +1262,12 @@ function renderSettingsDebts() {
     const item = document.createElement("div");
     item.className = "settings-item";
     item.innerHTML = `
-      <div>
-        <strong style="color:var(--accent-red);">${d.icon || "📱"} ${escapeHtml(d.name)}</strong>
-        <div style="font-size:12px; color:var(--text-secondary);">Còn nợ: ${formatCurrency(d.amount)} / Gốc: ${formatCurrency(d.originalAmount)}</div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        ${renderIconHtml(d.icon || "svg:bill", "is-debt")}
+        <div>
+          <strong style="color:var(--accent-red);">${escapeHtml(d.name)}</strong>
+          <div style="font-size:12px; color:var(--text-secondary);">Còn nợ: ${formatCurrency(d.amount)} / Gốc: ${formatCurrency(d.originalAmount)}</div>
+        </div>
       </div>
       <div class="settings-item-actions">
         <button type="button" class="btn-subtle btn-edit-debt">Sửa</button>
@@ -1249,7 +1310,7 @@ function populateDropdowns() {
     state.wallets.forEach(w => {
       const opt = document.createElement("option");
       opt.value = w.id;
-      opt.textContent = `${w.icon} ${w.name} (${formatCurrency(getWalletBalance(w.id))})`;
+      opt.textContent = `${w.name} (${formatCurrency(getWalletBalance(w.id))})`;
       sel.appendChild(opt);
     });
     if (prev && [...sel.options].some(o => o.value === prev)) {
@@ -1263,7 +1324,7 @@ function populateDropdowns() {
     state.debts.forEach(d => {
       const opt = document.createElement("option");
       opt.value = d.id;
-      opt.textContent = `${d.icon || "📱"} ${d.name} (Còn: ${formatCurrency(d.amount)})`;
+      opt.textContent = `${d.name} (Còn: ${formatCurrency(d.amount)})`;
       txDebtTarget.appendChild(opt);
     });
   }
@@ -1289,7 +1350,7 @@ function renderTxWalletChips(selectedId) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "wallet-chip" + (w.id === fallbackId ? " active" : "");
-    chip.innerHTML = `<span>${w.icon}</span><span>${escapeHtml(w.name)}</span>`;
+    chip.innerHTML = `${renderIconHtml(w.icon || "svg:cash")}<span>${escapeHtml(w.name)}</span>`;
     chip.addEventListener("click", () => {
       hiddenInput.value = w.id;
       container.querySelectorAll(".wallet-chip").forEach(c => c.classList.remove("active"));
@@ -1506,7 +1567,7 @@ function openBorrowModal(debtId) {
   const d = state.debts.find(item => item.id === debtId);
   if (!d) return;
   document.getElementById("borrowDebtId").value = d.id;
-  document.getElementById("borrowDebtNameDisplay").textContent = `${d.icon || "📱"} ${d.name} (Còn: ${formatCurrency(d.amount)})`;
+  document.getElementById("borrowDebtNameDisplay").textContent = `${d.name} (Còn: ${formatCurrency(d.amount)})`;
   document.getElementById("borrowForm").reset();
   document.getElementById("borrowAmountPreview").querySelector("strong").textContent = "0 ₫";
   populateDropdowns();
@@ -1544,7 +1605,7 @@ function openNewGoalModal() {
   document.getElementById("goalModalTitle").textContent = "Thêm Mục Tiêu Tích Lũy";
   document.getElementById("goalEditId").value = "";
   document.getElementById("goalForm").reset();
-  document.getElementById("goalSelectedIcon").value = "🎯";
+  document.getElementById("goalSelectedIcon").value = "svg:target";
   document.getElementById("goalSelectedColor").value = "#3b82f6";
   document.getElementById("goalTargetPreview").querySelector("strong").textContent = "0 ₫";
   document.querySelectorAll("#goalIconPicker .icon-opt").forEach((o, i) => o.classList.toggle("active", i === 0));
@@ -1601,7 +1662,7 @@ function openGoalActionModal(goalId, initialAction = "CONTRIBUTE") {
   document.getElementById("goalActionId").value = g.id;
   document.getElementById("goalActionForm").reset();
   document.getElementById("goalActionPreview").querySelector("strong").textContent = "0 ₫";
-  document.getElementById("goalActionSummary").textContent = `${g.icon || "🎯"} ${g.name}: ${formatCurrency(g.currentAmount)} / ${formatCurrency(g.targetAmount)}`;
+  document.getElementById("goalActionSummary").textContent = `${g.name}: ${formatCurrency(g.currentAmount)} / ${formatCurrency(g.targetAmount)}`;
   updateGoalActionLabels(initialAction);
   document.querySelector('input[name="goalWalletMode"][value="wallet"]').checked = true;
   document.getElementById("goalActionWalletGroup").classList.remove("hidden");
@@ -1638,6 +1699,12 @@ function initEventListeners() {
   document.getElementById("closeSettingsBtn").addEventListener("click", () => switchTab(state.previousTab || "tab-dashboard"));
 
   document.getElementById("fabAddBtn").addEventListener("click", () => openTxModal("EXPENSE"));
+  document.getElementById("toggleBalanceVisBtn").addEventListener("click", () => {
+    hideBalance = !hideBalance;
+    localStorage.setItem(HIDE_BAL_KEY, hideBalance ? "1" : "0");
+    renderDashboard();
+    renderWalletsGrid();
+  });
   document.getElementById("quickTransferBtn").addEventListener("click", () => openTxModal("TRANSFER"));
   document.getElementById("viewAllTransBtn").addEventListener("click", () => switchTab("tab-transactions"));
   document.getElementById("viewPlanBtn").addEventListener("click", () => switchTab("tab-plan"));
@@ -1653,6 +1720,16 @@ function initEventListeners() {
       updateTxFormForType(currentTxType);
     });
   });
+
+  const walletChipsEl = document.getElementById("txWalletChips");
+  if (walletChipsEl) {
+    walletChipsEl.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        walletChipsEl.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  }
 
   // Tx Amount Preview & Unit Mode
   const txAmountInput = document.getElementById("txAmount");
@@ -1805,7 +1882,7 @@ function initEventListeners() {
     document.getElementById("walletModalTitle").textContent = "Thêm Nguồn Tiền";
     document.getElementById("walletEditId").value = "";
     document.getElementById("walletForm").reset();
-    document.getElementById("walletSelectedIcon").value = "💵";
+    document.getElementById("walletSelectedIcon").value = "svg:cash";
     document.getElementById("walletSelectedColor").value = "#10b981";
     document.getElementById("walletBalPreview").querySelector("strong").textContent = "0 ₫";
     document.querySelectorAll("#walletIconPicker .icon-opt").forEach((o, i) => o.classList.toggle("active", i === 0));
@@ -1858,7 +1935,7 @@ function initEventListeners() {
     document.getElementById("debtEditId").value = "";
     document.getElementById("debtForm").reset();
     document.getElementById("debtOriginalGroup").classList.add("hidden");
-    document.getElementById("debtSelectedIcon").value = "📱";
+    document.getElementById("debtSelectedIcon").value = "svg:bill";
     document.getElementById("debtAmountPreview").querySelector("strong").textContent = "0 ₫";
     document.querySelectorAll("#debtIconPicker .icon-opt").forEach((o, i) => o.classList.toggle("active", i === 0));
     document.getElementById("debtModal").classList.remove("hidden");
@@ -2175,18 +2252,40 @@ function initEventListeners() {
     renderReports();
   });
 
-  // Theme Toggle (Light default)
+  // Theme & Preset Manager (in Settings)
   const themeBtn = document.getElementById("themeToggleBtn");
-  const savedTheme = localStorage.getItem(THEME_KEY) || "light";
-  document.body.setAttribute("data-theme", savedTheme);
-  themeBtn.textContent = savedTheme === "light" ? "🌙" : "☀️";
-  themeBtn.addEventListener("click", () => {
-    const cur = document.body.getAttribute("data-theme");
-    const next = cur === "light" ? "dark" : "light";
-    document.body.setAttribute("data-theme", next);
-    localStorage.setItem(THEME_KEY, next);
-    themeBtn.textContent = next === "light" ? "🌙" : "☀️";
+  const applyThemeUI = (theme, preset) => {
+    document.body.setAttribute("data-theme", theme);
+    document.body.setAttribute("data-preset", preset);
+    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(PRESET_KEY, preset);
+    if (themeBtn) themeBtn.textContent = theme === "light" ? "🌙 Chế độ tối" : "☀️ Chế độ sáng";
+    document.querySelectorAll("#themePresetGrid .theme-option").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.preset === preset);
+    });
     if (state.currentTab === "tab-reports") renderReports();
+  };
+
+  const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+  const savedPreset = localStorage.getItem(PRESET_KEY) || "mb-emerald";
+  applyThemeUI(savedTheme, savedPreset);
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const cur = document.body.getAttribute("data-theme");
+      const next = cur === "light" ? "dark" : "light";
+      const curPreset = document.body.getAttribute("data-preset") || "mb-emerald";
+      const nextPreset = next === "dark" ? "dark-oled" : (curPreset === "dark-oled" ? "mb-emerald" : curPreset);
+      applyThemeUI(next, nextPreset);
+    });
+  }
+
+  document.querySelectorAll("#themePresetGrid .theme-option").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const preset = btn.dataset.preset;
+      const theme = preset === "dark-oled" ? "dark" : "light";
+      applyThemeUI(theme, preset);
+    });
   });
 
   // Backup / Export
@@ -2313,6 +2412,7 @@ if ("serviceWorker" in navigator && /^https?:$/i.test(window.location.protocol) 
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  hydrateSvgPickers();
   loadState();
   initEventListeners();
   renderAll();

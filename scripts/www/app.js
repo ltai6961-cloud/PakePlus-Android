@@ -1533,13 +1533,20 @@ function deleteTransactionWithRollback(txId) {
 // ==========================================
 // WALLET, DEBT, GOAL, BUDGET, CATEGORY MODALS
 // ==========================================
+function toSmartInputValue(vndAmount) {
+  const num = Number(vndAmount || 0);
+  if (num <= 0) return "0";
+  if (num % 1000 === 0) return String(num / 1000);
+  return String(num);
+}
+
 function openEditWalletModal(walletId) {
   const w = state.wallets.find(item => item.id === walletId);
   if (!w) return;
   document.getElementById("walletModalTitle").textContent = "Sửa Nguồn Tiền";
   document.getElementById("walletEditId").value = w.id;
   document.getElementById("walletName").value = w.name;
-  document.getElementById("walletInitialBalance").value = w.initialBalance;
+  document.getElementById("walletInitialBalance").value = toSmartInputValue(w.initialBalance);
   document.getElementById("walletSelectedIcon").value = w.icon;
   document.getElementById("walletSelectedColor").value = w.color;
   document.getElementById("walletBalPreview").querySelector("strong").textContent = formatCurrency(w.initialBalance);
@@ -1580,8 +1587,8 @@ function openEditDebtModal(debtId) {
   document.getElementById("debtModalTitle").textContent = "Sửa Khoản Nợ";
   document.getElementById("debtEditId").value = d.id;
   document.getElementById("debtName").value = d.name;
-  document.getElementById("debtAmount").value = d.amount;
-  document.getElementById("debtOriginalAmount").value = d.originalAmount || d.amount;
+  document.getElementById("debtAmount").value = toSmartInputValue(d.amount);
+  document.getElementById("debtOriginalAmount").value = toSmartInputValue(d.originalAmount || d.amount);
   document.getElementById("debtOriginalGroup").classList.remove("hidden");
   document.getElementById("debtSelectedIcon").value = d.icon || "📱";
   document.getElementById("debtNote").value = d.note || "";
@@ -1605,6 +1612,8 @@ function openNewGoalModal() {
   document.getElementById("goalModalTitle").textContent = "Thêm Mục Tiêu Tích Lũy";
   document.getElementById("goalEditId").value = "";
   document.getElementById("goalForm").reset();
+  document.getElementById("goalCurrentGroup").classList.add("hidden");
+  document.getElementById("deleteGoalBtn").classList.add("hidden");
   document.getElementById("goalSelectedIcon").value = "svg:target";
   document.getElementById("goalSelectedColor").value = "#3b82f6";
   document.getElementById("goalTargetPreview").querySelector("strong").textContent = "0 ₫";
@@ -1619,8 +1628,12 @@ function openEditGoalModal(goalId) {
   document.getElementById("goalModalTitle").textContent = "Sửa Mục Tiêu";
   document.getElementById("goalEditId").value = g.id;
   document.getElementById("goalName").value = g.name;
-  document.getElementById("goalTargetAmount").value = g.targetAmount;
+  document.getElementById("goalTargetAmount").value = toSmartInputValue(g.targetAmount);
   document.getElementById("goalTargetPreview").querySelector("strong").textContent = formatCurrency(g.targetAmount);
+  document.getElementById("goalCurrentGroup").classList.remove("hidden");
+  document.getElementById("deleteGoalBtn").classList.remove("hidden");
+  document.getElementById("goalCurrentAmount").value = toSmartInputValue(g.currentAmount);
+  document.getElementById("goalCurrentPreview").querySelector("strong").textContent = formatCurrency(g.currentAmount);
   document.getElementById("goalSelectedIcon").value = g.icon || "🎯";
   document.getElementById("goalSelectedColor").value = g.color || "#3b82f6";
   document.getElementById("goalDeadline").value = g.deadline || "";
@@ -1671,7 +1684,7 @@ function openGoalActionModal(goalId, initialAction = "CONTRIBUTE") {
 }
 
 function openBudgetModal() {
-  document.getElementById("budgetInput").value = state.monthlyBudget > 0 ? state.monthlyBudget : "";
+  document.getElementById("budgetInput").value = state.monthlyBudget > 0 ? toSmartInputValue(state.monthlyBudget) : "";
   document.getElementById("budgetPreview").querySelector("strong").textContent = formatCurrency(state.monthlyBudget);
   document.getElementById("budgetModal").classList.remove("hidden");
 }
@@ -1765,6 +1778,7 @@ function initEventListeners() {
   bindSmartPreview("debtOriginalAmount", "debtOriginalPreview");
   bindSmartPreview("borrowAmount", "borrowAmountPreview");
   bindSmartPreview("goalTargetAmount", "goalTargetPreview");
+  bindSmartPreview("goalCurrentAmount", "goalCurrentPreview");
   bindSmartPreview("goalActionAmount", "goalActionPreview");
   bindSmartPreview("budgetInput", "budgetPreview");
 
@@ -2022,6 +2036,18 @@ function initEventListeners() {
   document.getElementById("addGoalBtn").addEventListener("click", openNewGoalModal);
   document.getElementById("closeGoalModalBtn").addEventListener("click", () => document.getElementById("goalModal").classList.add("hidden"));
   document.getElementById("cancelGoalBtn").addEventListener("click", () => document.getElementById("goalModal").classList.add("hidden"));
+  document.getElementById("deleteGoalBtn").addEventListener("click", () => {
+    const editId = document.getElementById("goalEditId").value;
+    if (!editId) return;
+    const g = state.goals.find(item => item.id === editId);
+    if (confirm(`Xóa mục tiêu "${g ? g.name : ""}"?`)) {
+      state.goals = state.goals.filter(item => item.id !== editId);
+      state.priorityOrder = state.priorityOrder.filter(k => k !== `goal:${editId}`);
+      saveState();
+      renderAll();
+      document.getElementById("goalModal").classList.add("hidden");
+    }
+  });
 
   document.querySelectorAll("#goalIconPicker .icon-opt").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -2055,9 +2081,12 @@ function initEventListeners() {
 
     if (editId) {
       const g = state.goals.find(item => item.id === editId);
+      const currentAmt = parseSmartAmount(document.getElementById("goalCurrentAmount").value, "k");
       if (g) {
         g.name = name;
         g.targetAmount = targetAmount;
+        g.currentAmount = Math.max(0, currentAmt);
+        g.savedFromWallets = Math.min(g.savedFromWallets || 0, g.currentAmount);
         g.icon = icon;
         g.color = color;
         g.deadline = deadline;

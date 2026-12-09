@@ -142,10 +142,16 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.45;
-  user-select: none;
-  -webkit-user-select: none;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+button,
+.nav-item,
+.fab-btn {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 
 .tabular-nums,
@@ -1190,7 +1196,7 @@ body {
   color: var(--text-primary);
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 
@@ -1424,6 +1430,9 @@ body {
 
 .nav-item {
   flex: 1;
+  min-height: 48px;
+  position: relative;
+  z-index: 31;
   background: transparent;
   border: none;
   color: var(--nav-text);
@@ -1434,6 +1443,11 @@ body {
   gap: 2px;
   cursor: pointer;
   padding: 6px 0;
+}
+
+.nav-item .nav-icon,
+.nav-item .nav-label {
+  pointer-events: none;
 }
 
 .nav-item.active {
@@ -1497,8 +1511,9 @@ body {
 .modal-sheet {
   width: 100%;
   max-width: 480px;
-  max-height: 92vh;
+  max-height: 88dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-card);
   border-top-left-radius: 20px;
   border-top-right-radius: 20px;
